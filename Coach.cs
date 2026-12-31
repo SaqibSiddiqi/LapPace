@@ -10,12 +10,12 @@ public class Coach : IDisposable
     const string Columns = "Speed,LapDistPct,Lat,Lon,Brake,Throttle,Gear,ABSActive,SteeringWheelAngle,Time,LapTime";
     readonly IRacingSdk sdk = new();
     readonly Voice voice = new();
-    readonly Lap lap;
-    readonly List<int> points = new();
+    Lap lap;
+    int[] points = [];               // braking points
     readonly List<string> rows = new();
     readonly HashSet<string> fired = new();
     readonly Dictionary<int, double> entered = new(), previous = new();
-    readonly double length;                 // track length in metres
+    double length;                 // track length in metres
     List<Sector> sectors;
     double pct, lastPct = -1, session, lastSession, lapStart, speed, myMin, best = double.MaxValue;
     int corner = -1, incidents = -1;
@@ -25,20 +25,34 @@ public class Coach : IDisposable
     public event Action<string>? LapDone;
     public void SetSectors(List<Sector> s) => sectors = s;
 
+    public string? VoiceName { set => voice.Name = value; }
+
+    // Recalculates track length and braking points for a new reference lap
+    public void SetReference(Lap reference)
+    {
+        lap = reference;
+        double metres = 0;
+        var found = new List<int>();
+        int lastBrake = -100;
+        for (int i = 0; i < Lap.N; i++)
+        {
+            if (i > 0) metres += lap.Speed[i] / 3.6 * (lap.Time[i] - lap.Time[i - 1]);
+            if (lap.Brake[i] > 0.1)
+            {
+                if (i - lastBrake > 60) found.Add(i);
+                lastBrake = i;
+            }
+        }
+        length = metres;
+        points = found.ToArray();   // swapped in one step: telemetry runs on another thread
+    }
+
     public Coach(Lap reference, List<Sector> sectorList, CoachLevel level)
     {
         lap = reference;
         sectors = sectorList;
         Level = level;
-        for (int i = 1; i < Lap.N; i++)
-            length += lap.Speed[i] / 3.6 * (lap.Time[i] - lap.Time[i - 1]);
-        int lastBrake = -100;
-        for (int i = 0; i < Lap.N; i++)
-            if (lap.Brake[i] > 0.1)
-            {
-                if (i - lastBrake > 60) points.Add(i);
-                lastBrake = i;
-            }
+        SetReference(reference);
         sdk.OnException += ex => System.Diagnostics.Debug.WriteLine(ex);
         sdk.OnTelemetryData += Tick;
         sdk.UpdateInterval = 1;

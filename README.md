@@ -11,6 +11,11 @@ Compare iRacing laps from Garage 61 CSV files and get live audio coaching.
 | Live coach | Beeps, spoken calls, tips and encouragement |
 | Live laps | Clean laps are saved to `Documents\LapPace\<date>` and replace your lap on screen |
 
+## Options
+- **Faster lap becomes reference:** a clean live lap quicker than the reference replaces it until you load another or restart the app.
+- **Delete live laps:** moves the coach's saved laps to the Recycle Bin.
+- **Voice:** choose any installed Windows speech voice.
+
 ## Screenshots
 <!-- Put images in docs/images with these names -->
 ![Full lap](docs/images/full-lap.png)

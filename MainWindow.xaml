@@ -16,6 +16,9 @@
                 <ComboBoxItem Content="Assist" ToolTip="Beeps and gear"/>
             </ComboBox>
             <Button Content="?" Click="ShowLevels" Padding="10,4" ToolTip="What does each coach level do?"/>
+            <ComboBox x:Name="VoiceBox" Width="200" Margin="6,0" SelectionChanged="ChangeVoice" ToolTip="Coach voice"/>
+            <CheckBox x:Name="AutoRef" Content="Faster lap becomes reference" IsChecked="True" Foreground="White" VerticalAlignment="Center" Margin="6,0"/>
+            <Button Content="Delete live laps" Click="DeleteLaps" Padding="10,4" Margin="6,0"/>
         </WrapPanel>
         <TextBlock x:Name="Header" DockPanel.Dock="Top" Foreground="White" FontSize="14"/>
         <TextBlock x:Name="Readout" DockPanel.Dock="Top" Foreground="White" FontSize="14" Text="Blue = you, orange = reference"/>

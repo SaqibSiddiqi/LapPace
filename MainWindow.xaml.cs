@@ -23,6 +23,8 @@ namespace LapPace
         public MainWindow() // Constructor for the MainWindow class. Initializes the UI components and sets up event handlers.
         {
             InitializeComponent();
+            VoiceBox.ItemsSource = Voice.Installed();
+            VoiceBox.SelectedIndex = 0;
             foreach (var p in Plots) p.Hovered += Hover; // Subscribes to the Hovered event of each Plot control to handle hover interactions.
             Table.AutoGeneratingColumn += (_, e) => { if (e.PropertyName is "From" or "To") e.Cancel = true; if (e.PropertyName == "All") e.Column.Header = "All tips"; };
         }
@@ -87,11 +89,17 @@ namespace LapPace
             else if (reference != null && Table.ItemsSource is List<Sector> list)
             {
                 coach = new Coach(reference, list, (CoachLevel)LevelBox.SelectedIndex);
+                coach.VoiceName = VoiceBox.SelectedItem as string;
                 coach.LapDone += path => Dispatcher.BeginInvoke(() =>
                 {
                     me = Lap.Load(path);
                     var time = TimeSpan.FromSeconds(me.LapTime).ToString(@"mm\:ss\.fff");
                     me.Info = $"Live: {time}";
+                    if (AutoRef.IsChecked == true && me.LapTime < reference!.LapTime)
+                    {
+                        reference = me;
+                        coach?.SetReference(me);
+                    }
                     ShowHeader();
                     int selected = Table.SelectedIndex;
                     Apply(this, new RoutedEventArgs());
@@ -102,6 +110,34 @@ namespace LapPace
             }
             else Readout.Text = "Load a reference lap first";
         }
+        void ChangeVoice(object s, SelectionChangedEventArgs e)
+        {
+            if (coach != null) coach.VoiceName = VoiceBox.SelectedItem as string;
+        }
+
+        // Only removes files the coach created, and sends them to the Recycle Bin
+        void DeleteLaps(object s, RoutedEventArgs e)
+        {
+            var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "LapPace");
+            var laps = !System.IO.Directory.Exists(folder) ? new List<string>() :
+                System.IO.Directory.EnumerateFiles(folder, "*.csv", System.IO.SearchOption.AllDirectories)
+                    .Where(f => System.Text.RegularExpressions.Regex.IsMatch(System.IO.Path.GetFileName(f),
+                        @"^(\d\d-\d\d-\d\d - \d+\.\d\d\.\d{3}|live_\d{8}_\d{6})\.csv$"))
+                    .ToList();
+            if (laps.Count == 0) { Readout.Text = "No live laps to delete"; return; }
+            if (MessageBox.Show($"Move {laps.Count} live laps to the Recycle Bin?", "Delete live laps",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            try
+            {
+                foreach (var f in laps)
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(f,
+                        Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                        Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                Readout.Text = $"Deleted {laps.Count} live laps";
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Could not delete"); }
+        }
+
         void ShowLevels(object s, RoutedEventArgs e) => MessageBox.Show(
             "All levels beep at the reference braking points.\n\n" +
             "Track Walk: drive slowly. Every tip for every sector, gear and target speed.\n\n" +
