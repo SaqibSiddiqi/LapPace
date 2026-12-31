@@ -24,7 +24,7 @@ namespace LapPace
         {
             InitializeComponent();
             foreach (var p in Plots) p.Hovered += Hover; // Subscribes to the Hovered event of each Plot control to handle hover interactions.
-            Table.AutoGeneratingColumn += (_, e) => { if (e.PropertyName is "From" or "To" or "All") e.Cancel = true; };
+            Table.AutoGeneratingColumn += (_, e) => { if (e.PropertyName is "From" or "To") e.Cancel = true; if (e.PropertyName == "All") e.Column.Header = "All tips"; };
         }
 
         void LoadMine(object s, RoutedEventArgs e) { me = Pick() ?? me; ShowHeader(); Apply(s, e); }

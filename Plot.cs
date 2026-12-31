@@ -13,7 +13,8 @@ namespace LapPace
     {
         public string Kind { get; set; } = "Speed";
         public Lap? Me, Ref;
-        public int From = 0, To = Lap.N - 1, Cursor = 0;
+        public int From = 0, To = Lap.N - 1;
+        public new int Cursor = 0;
         public event Action<int>? Hovered;
         public List<int> Cuts = new();
         public Plot() => ClipToBounds = true;   // stop drawing outside the box

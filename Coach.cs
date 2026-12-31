@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using IRSDKSharper;
 namespace LapPace;
 
@@ -99,7 +99,7 @@ public class Coach : IDisposable
             {
                 var call = $"Gear {zone.Min(i => lap.Gear[i]):F0}";
                 if (Level <= CoachLevel.Acclimatization)
-                    call = $"Braking soon, {call}, target {zone.Min(i => lap.Speed[i]):F0}";
+                    call = $"Braking soon, {call}, target {zone.Min(i => lap.Speed[i]):F0} kilometres per hour";
                 voice.Say(call, 1, 2);
             }
             if (Due("beep" + p, p, BeepLead))
@@ -116,7 +116,7 @@ public class Coach : IDisposable
         if (!Crossed(end)) return;
         double refMin = Enumerable.Range(corner, end - corner + 1).Min(i => lap.Speed[i]);
         if (Level == CoachLevel.Acclimatization && refMin - myMin > 5)
-            voice.Say($"{refMin - myMin:F0} slow at the apex", 2, 6);
+            voice.Say($"{refMin - myMin:F0} kilometres per hour slow at the apex", 2, 6);
         corner = -1;
     }
 

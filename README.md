@@ -1,4 +1,4 @@
-# LapPace
+﻿# LapPace
 Compare iRacing laps from Garage 61 CSV files and get live audio coaching.
 
 ## Features
@@ -7,7 +7,7 @@ Compare iRacing laps from Garage 61 CSV files and get live audio coaching.
 | Lap comparison | Your lap (blue) against a reference (orange), with driver, car, track and time from the file name |
 | Track map | Full lap: red = losing time, green = gaining. Sector: racing lines, red = braking, green = throttle |
 | Charts | Speed, steering, throttle, brake, gear and time gap with a shared hover cursor |
-| Sector table | Time lost, minimum speeds and the top tip; click a row to zoom |
+| Sector table | Time lost, minimum speeds, top tip and all tips; click a row to zoom |
 | Live coach | Beeps, spoken calls, tips and encouragement |
 | Live laps | Clean laps are saved to `Documents\LapPace\<date>` and replace your lap on screen |
 
@@ -23,6 +23,15 @@ Compare iRacing laps from Garage 61 CSV files and get live audio coaching.
 3. Pick a level and press **Start / stop coach**.
 
 Live laps reuse the reference's GPS positions, so they don't show your own racing line.
+
+## Build a release
+In the project folder, run this in **View > Terminal**:
+
+```
+dotnet publish LapPace.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+```
+
+`publish\LapPace.exe` runs on 64-bit Windows without installing .NET. Zip the whole `publish` folder and attach it under **Releases > Draft a new release** on GitHub.
 
 ## Coach levels
 | | Track Walk | Acclimatization | Memory | Assist |
