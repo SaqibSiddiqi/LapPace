@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.Text;
 using System.Globalization;
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace LapPace
 {
     public class Lap
     {
+        public string? Info;
         public const int N = 2001; // Defines mini data points. 2001 points gives one every 0.05% of the lap.
 
         // Lap data arrays
@@ -86,6 +88,14 @@ namespace LapPace
             Resample(Col("Lat"), lap.Lat);
             Resample(Col("Lon"), lap.Lon);
             lap.Time[0] = 0; lap.Time[N - 1] = lap.LapTime;
+
+            // Extract lap info from the filename if it matches the expected format
+            var parts = Path.GetFileNameWithoutExtension(path).Replace('_', ' ').Split(" - ");
+            if (parts.Length >= 5 && parts[0] == "Garage 61")
+            {
+                var time = Regex.Replace(parts[4], @"^(\d+)\D(\d+)\D(\d+)$", "$1:$2.$3");
+                lap.Info = $"{parts[1]}  |  {parts[2]}  |  {parts[3]}  |  {time}";
+            }
 
             return lap;
         }

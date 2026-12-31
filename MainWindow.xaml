@@ -9,6 +9,7 @@
             <TextBox x:Name="Splits" Text="6,17,26,33,45,55,66,74,85" Width="200" VerticalContentAlignment="Center"/>
             <Button Content="Apply / full lap" Click="Apply" Padding="10,4" Margin="6,0"/>
         </WrapPanel>
+        <TextBlock x:Name="Header" DockPanel.Dock="Top" Foreground="White" FontSize="14"/>
         <TextBlock x:Name="Readout" DockPanel.Dock="Top" Foreground="White" FontSize="14" Text="Blue = you, orange = reference"/>
         <DataGrid x:Name="Table" DockPanel.Dock="Bottom" Height="220" IsReadOnly="True" SelectionChanged="Zoom"/>
         <Grid>

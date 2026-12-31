@@ -26,8 +26,15 @@ namespace LapPace
             Table.AutoGeneratingColumn += (_, e) => { if (e.PropertyName is "From" or "To") e.Cancel = true; };
         }
 
-        void LoadMine(object s, RoutedEventArgs e) { me = Pick() ?? me; Apply(s, e); }
-        void LoadRef(object s, RoutedEventArgs e) { reference = Pick() ?? reference; Apply(s, e); }
+        void LoadMine(object s, RoutedEventArgs e) { me = Pick() ?? me; ShowHeader(); Apply(s, e); }
+        void LoadRef(object s, RoutedEventArgs e) { reference = Pick() ?? reference; ShowHeader(); Apply(s, e); }
+
+        void ShowHeader()
+        {
+            Header.Inlines.Clear();
+            if (me?.Info != null) Header.Inlines.Add(new System.Windows.Documents.Run(me.Info + "\n") { Foreground = System.Windows.Media.Brushes.DeepSkyBlue });
+            if (reference?.Info != null) Header.Inlines.Add(new System.Windows.Documents.Run(reference.Info) { Foreground = System.Windows.Media.Brushes.Orange });
+        }
 
         Lap? Pick() // Opens a file dialog to select a CSV file and attempts to load it as a Lap object. Returns the loaded Lap or null if loading fails.
         {
