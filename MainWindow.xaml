@@ -26,10 +26,11 @@
                     <RowDefinition/>
                 </Grid.RowDefinitions>
                 <l:Plot x:Name="Speed" Kind="Speed" Grid.Row ="0" Margin="3"/>
-                <l:Plot x:Name="Throttle" Kind="Throttle" Grid.Row="1" Margin="3"/>
-                <l:Plot x:Name="Brake" Kind="Brake" Grid.Row="2" Margin="3"/>
-                <l:Plot x:Name="Gear" Kind="Gear" Grid.Row="3" Margin="3"/>
-                <l:Plot x:Name="Gap" Kind="Gap" Grid.Row="4" Margin="3"/>
+                <l:Plot x:Name="Steer" Kind="Steering" Grid.Row="1" Margin="3"/>
+                <l:Plot x:Name="Throttle" Kind="Throttle" Grid.Row="2" Margin="3"/>
+                <l:Plot x:Name="Brake" Kind="Brake" Grid.Row="3" Margin="3"/>
+                <l:Plot x:Name="Gear" Kind="Gear" Grid.Row="4" Margin="3"/>
+                <l:Plot x:Name="Gap" Kind="Gap" Grid.Row="5" Margin="3"/>
             </Grid>
         </Grid>
     </DockPanel>

@@ -17,7 +17,7 @@ namespace LapPace
     public partial class MainWindow : Window
     {
         Lap? me, reference;
-        Plot[] Plots => new[] { Map, Speed, Throttle, Brake, Gap, Gear}; // An array of all the Plot controls in the UI for easy iteration.
+        Plot[] Plots => new[] { Map, Speed, Throttle, Brake, Gap, Gear, Steer}; // An array of all the Plot controls in the UI for easy iteration.
 
         public MainWindow() // Constructor for the MainWindow class. Initializes the UI components and sets up event handlers.
         {
@@ -70,6 +70,20 @@ namespace LapPace
             var refBrake = range.Where(k => reference.Brake[k] > 0.05).ToList();
             // Find the minimum gear used in the sector for both laps.
             double myGear = range.Min(k => me.Gear[k]), refGear = range.Min(k => reference.Gear[k]);
+            // Calculate the total time spent with ABS active in the sector for a given lap (ABS value above a threshold).
+            double AbsTime(Lap l) => range.Where(k => k > i && l.ABS[k] > 0.5).Sum(k => l.Time[k] - l.Time[k - 1]);
+            // Calculate the difference in ABS time between the two laps in the sector.
+            double MaxSteer(Lap l) => range.Max(k => Math.Abs(l.Steering[k]));
+            // Calculate the difference in maximum steering angle between the two laps in the sector.
+            double extraSteer = MaxSteer(me) - MaxSteer(reference);
+            // Calculate the total steering travel in the sector for a given lap (sum of absolute differences in steering angle between consecutive points).
+            double Travel(Lap l) => range.Where(k => k > i).Sum(k => Math.Abs(l.Steering[k] - l.Steering[k - 1]));
+            // Calculate the difference in steering travel between the two laps in the sector.
+            int TurnIn(Lap l) => range.FirstOrDefault(k => Math.Abs(l.Steering[k]) > 20, -1);
+            // Calculate the turn-in point for a given lap (first index where steering angle exceeds a threshold).
+            int mine = TurnIn(me), theirs = TurnIn(reference);
+            // Calculate the difference in turn-in points between the two laps in the sector.
+            double PowerLock(Lap l) => range.Where(k => k > i && l.Throttle[k] > 0.8 && Math.Abs(l.Steering[k]) > 45).Sum(k => l.Time[k] - l.Time[k - 1]);
 
             var tips = new List<string>();
             // Generate tips based on the analysis of the sector.
@@ -86,7 +100,15 @@ namespace LapPace
                 if (diff > 0.3) tips.Add("Brake earlier");
             }else if (myBrake.Count > 0) tips.Add("Reference doesn't brake here");
             if (myGear != refGear) tips.Add($"Try gear {refGear:F0} (you used {myGear:F0})");
-
+            if (AbsTime(me) - AbsTime(reference) > 0.3) tips.Add("Too much ABS: ease peak brake");
+            if (extraSteer > 15) tips.Add($"{extraSteer:F0}° more steering: check entry speed and line");
+            if (Travel(me) - Travel(reference) > 40) tips.Add("Smoother hands: fewer steering corrections");
+            if (mine >= 0 && theirs >= 0)
+            {
+                if (mine - theirs < -6) tips.Add("Turn in later");
+                if (mine - theirs > 6) tips.Add("Turn in earlier");
+            }
+            if (PowerLock(me) - PowerLock(reference) > 0.3) tips.Add("Unwind the wheel before adding more throttle");
             string tip = lost < 0.05 ? "Fine for now" : tips.Count > 0 ? string.Join("; ", tips) : "Compare line and pedal timing";
 
             return new Sector(n, $"{a}-{b}%", Math.Round(lost, 2), Math.Round(myMin), Math.Round(refMin), tip, i, j);
@@ -104,6 +126,7 @@ namespace LapPace
             Readout.Text = $"{i / 20.0:F1}%   Speed {me!.Speed[i]:F0} / {reference!.Speed[i]:F0}   " +
                 $"Throttle {me.Throttle[i]:P0} / {reference.Throttle[i]:P0}   Brake {me.Brake[i]:P0} / {reference.Brake[i]:P0}   " +
                 $"Gap {me.Time[i] - reference.Time[i]:+0.00;-0.00}s   (you / reference)";
+            Readout.Text += $"   Steering {me.Steering[i]:F0}° / {reference.Steering[i]:F0}°";
         }
     }
 }

@@ -20,7 +20,7 @@ namespace LapPace
         public double[] Gear = new double[N]; // Gear at each mini sector
         public double[] RPM = new double[N]; // RPM at each mini sector
         public double[] Steering = new double[N]; // Steering at each mini sector
-        public bool[] ABS = new bool[N]; // ABS at each mini sector
+        public double[] ABS = new double[N]; // ABS at each mini sector
         public bool[] DRS = new bool[N]; // DRS at each mini sector
         public bool[] P2P = new bool[N]; // Push to Pass at each mini sector
 
@@ -39,7 +39,13 @@ namespace LapPace
             {
                 int i = head.IndexOf(name);
                 if (i < 0) throw new Exception($"Column '{name}' not found in lap file '{path}'");
-                return lines.Skip(1).Select(l => double.Parse(l.Split(',')[i].Trim('"'), CultureInfo.InvariantCulture)).ToArray();
+                return lines.Skip(1).Select(l =>
+                {
+                    var t = l.Split(',')[i].Trim('"');
+                    if (t == "true") return 1.0;
+                    if (t == "false") return 0.0;
+                    return double.Parse(t, CultureInfo.InvariantCulture);
+                }).ToArray();
             }
             
             var x = Col("LapDistPct"); // Lap distance percentage (0 to 1)
@@ -75,6 +81,8 @@ namespace LapPace
             Resample(Col("Speed").Select(v => v * 3.6).ToArray(), lap.Speed);
             Resample(Col("Throttle"), lap.Throttle);
             Resample(Col("Brake"), lap.Brake);
+            Resample(Col("ABSActive"), lap.ABS);
+            Resample(Col("SteeringWheelAngle").Select(v => v * 180 / Math.PI).ToArray(), lap.Steering);
             Resample(Col("Lat"), lap.Lat);
             Resample(Col("Lon"), lap.Lon);
             lap.Time[0] = 0; lap.Time[N - 1] = lap.LapTime;
