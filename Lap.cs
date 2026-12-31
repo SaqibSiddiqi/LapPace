@@ -1,0 +1,38 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Globalization;
+using System.IO;
+
+namespace LapPace
+{
+    public class Lap
+    {
+        public const int N = 2001; // Defines mini data points. 2001 points gives one every 0.05% of the lap.
+
+        // Lap data arrays
+        public double[] Time = new double[N]; // Time at each mini sector
+        public double[] Distance = new double[N]; // Distance at each mini sector
+        public double[] Speed = new double[N]; // Speed at each mini sector
+        public double[] Throttle = new double[N]; // Throttle at each mini sector
+        public double[] Brake = new double[N]; // Brake at each mini sector
+        public double[] Clutch = new double[N]; // Clutch at each mini sector
+        public double[] Gear = new double[N]; // Gear at each mini sector
+        public double[] RPM = new double[N]; // RPM at each mini sector
+        public double[] Steering = new double[N]; // Steering at each mini sector
+        public bool[] ABS = new bool[N]; // ABS at each mini sector
+        public bool[] DRS = new bool[N]; // DRS at each mini sector
+        public bool[] P2P = new bool[N]; // Push to Pass at each mini sector
+
+        public double[] Lat = new double[N]; // Latitude at each mini sector
+        public double[] Lon = new double[N]; // Longitude at each mini sector
+
+        // load lap data from a file
+        public static Lap Load(string path)
+        {
+            Lap lap = new Lap();
+            return lap;
+        }
+
+    }
+}
