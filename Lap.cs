@@ -27,10 +27,52 @@ namespace LapPace
         public double[] Lat = new double[N]; // Latitude at each mini sector
         public double[] Lon = new double[N]; // Longitude at each mini sector
 
+        public double LapTime; // Total lap time in seconds
+
         // load lap data from a file
         public static Lap Load(string path)
         {
-            Lap lap = new Lap();
+            var lines = File.ReadAllLines(path).Where(l => l.Length > 0).ToArray();
+            var head = lines[0].Split(',').Select(h => h.Trim('"', ' ', '\uFEFF')).ToList();
+            
+            double[] Col(string name) // It finds a column by name and returns it as numbers.
+            {
+                int i = head.IndexOf(name);
+                if (i < 0) throw new Exception($"Column '{name}' not found in lap file '{path}'");
+                return lines.Skip(1).Select(l => double.Parse(l.Split(',')[i].Trim('"'), CultureInfo.InvariantCulture)).ToArray();
+            }
+            
+            var x = Col("LapDistPct"); // Lap distance percentage (0 to 1)
+            int n = x.Length;
+            var lap = new Lap { LapTime = n / 60.0 }; // Assuming 60 Hz sampling rate
+            for (int i = 0; i < n; i++)
+            {
+                if (i < 300 && x[i] > 0.9) x[i] -= 1; // The first rows may still read 0.999 from the previous lap, so we make them slightly negative.
+                if (i > n - 300 && x[i] < 0.1) x[i] += 1; // The last rows may still read 0.001 from the next lap, so we make them slightly above 1.
+                if (i > 0) x[i] = Math.Max(x[i], x[i - 1]); // This stops distance ever going backwards
+            }
+
+            void Resample(double[] src, double[] dst) // Resample the values in src to the N mini sectors in dst using linear interpolation.
+            {
+                int j = 0;
+                for (int k = 0; k < N; k++)
+                {
+                    double p = k / (N - 1.0); // Normalized position along the lap (0 to 1)
+                    while (j < n - 2 && x[j + 1] < p) j++; // Find the segment that contains p
+                    double span = x[j + 1] - x[j];
+                    double f = span > 0 ? Math.Clamp((p - x[j]) / span, 0, 1) : 0;
+                    dst[k] = src[j] + f * (src[j + 1] - src[j]);
+                }
+            }
+
+            Resample(Enumerable.Range(0, n).Select(i => i / 60.0).ToArray(), lap.Time);
+            Resample(Col("Speed").Select(v => v * 3.6).ToArray(), lap.Speed);
+            Resample(Col("Throttle"), lap.Throttle);
+            Resample(Col("Brake"), lap.Brake);
+            Resample(Col("Lat"), lap.Lat);
+            Resample(Col("Lon"), lap.Lon);
+            lap.Time[0] = 0; lap.Time[N - 1] = lap.LapTime;
+
             return lap;
         }
 
