@@ -64,6 +64,12 @@ namespace LapPace
                     dst[k] = src[j] + f * (src[j + 1] - src[j]);
                 }
             }
+            
+            var gear = Col("Gear"); // Gear values may be 0 when the car is in neutral, so we fill those with the previous gear value.
+            for (int i = 1; i < gear.Length; i++)
+                if (gear[i] == 0) gear[i] = gear[i - 1];
+            Resample(gear, lap.Gear);
+            for (int k = 0; k < N; k++) lap.Gear[k] = Math.Round(lap.Gear[k]);
 
             Resample(Enumerable.Range(0, n).Select(i => i / 60.0).ToArray(), lap.Time);
             Resample(Col("Speed").Select(v => v * 3.6).ToArray(), lap.Speed);

@@ -1,6 +1,6 @@
 ﻿<Window x:Class="LapPace.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:LapPace"
- Title="Lap Pace" Width="1300" Height="850" Background="#111315">
+ Title="Lap Pace" Width="1920" Height="1080" Background="#111315">
     <DockPanel Margin="8">
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
             <Button Content="Load my lap" Click="LoadMine" Padding="10,4"/>
@@ -19,15 +19,17 @@
             <l:Plot x:Name="Map" Kind="Map" Margin="3"/>
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="2*"/>
+                    <RowDefinition Height="1*"/>
+                    <RowDefinition/>
                     <RowDefinition/>
                     <RowDefinition/>
                     <RowDefinition/>
                 </Grid.RowDefinitions>
-                <l:Plot x:Name="Speed" Kind="Speed" Margin="3"/>
+                <l:Plot x:Name="Speed" Kind="Speed" Grid.Row ="0" Margin="3"/>
                 <l:Plot x:Name="Throttle" Kind="Throttle" Grid.Row="1" Margin="3"/>
                 <l:Plot x:Name="Brake" Kind="Brake" Grid.Row="2" Margin="3"/>
-                <l:Plot x:Name="Gap" Kind="Gap" Grid.Row="3" Margin="3"/>
+                <l:Plot x:Name="Gear" Kind="Gear" Grid.Row="3" Margin="3"/>
+                <l:Plot x:Name="Gap" Kind="Gap" Grid.Row="4" Margin="3"/>
             </Grid>
         </Grid>
     </DockPanel>

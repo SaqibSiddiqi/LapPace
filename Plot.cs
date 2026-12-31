@@ -66,6 +66,7 @@ namespace LapPace
             "Speed" => l.Speed,
             "Throttle" => l.Throttle,
             "Brake" => l.Brake,
+            "Gear" => l.Gear,
             _ => Enumerable.Range(0, Lap.N).Select(i => Me!.Time[i] - Ref!.Time[i]).ToArray()
         };
         Lap? boundsFor; // The lap for which we have calculated the map bounds. If Me changes, we need to recalculate.

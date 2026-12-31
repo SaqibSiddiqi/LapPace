@@ -17,7 +17,7 @@ namespace LapPace
     public partial class MainWindow : Window
     {
         Lap? me, reference;
-        Plot[] Plots => new[] { Map, Speed, Throttle, Brake, Gap }; // An array of all the Plot controls in the UI for easy iteration.
+        Plot[] Plots => new[] { Map, Speed, Throttle, Brake, Gap, Gear}; // An array of all the Plot controls in the UI for easy iteration.
 
         public MainWindow() // Constructor for the MainWindow class. Initializes the UI components and sets up event handlers.
         {
@@ -50,11 +50,27 @@ namespace LapPace
         }
         Sector Analyse(int n, double a, double b) // Analyzes a sector of the lap defined by the range [a, b] and returns a Sector object containing the analysis results.
         {
+            // Convert percentage to index in the data arrays (assuming 2001 data points for 100% of the lap).
             int i = (int)(a * 20), j = (int)(b * 20);
+            // Create a list of indices representing the data points in the sector.
             var range = Enumerable.Range(i, j - i + 1).ToList();
+            // Calculate the time lost in this sector compared to the reference lap.
             double lost = (me!.Time[j] - me.Time[i]) - (reference!.Time[j] - reference.Time[i]);
+            // Find the minimum speed in the sector for both laps.
             double myMin = range.Min(k => me.Speed[k]), refMin = range.Min(k => reference.Speed[k]);
+            // Calculate the percentage of time spent at full throttle in the sector for a given lap.
             double Full(Lap l) => range.Count(k => l.Throttle[k] > 0.97) * 100.0 / range.Count;
+            // Calculate the total coasting time in the sector for a given lap (time spent with throttle and brake both below thresholds).
+            double Coast(Lap l) => range.Where(k => k > i && l.Throttle[k] < 0.05 && l.Brake[k] < 0.05).Sum(k => l.Time[k] - l.Time[k - 1]);
+            // Calculate the difference in coasting time between the two laps in the sector.
+            double extra = Coast(me) - Coast(reference);
+            // Identify the indices where braking occurs in the sector for both laps (brake value above a threshold).
+            var myBrake = range.Where(k => me.Brake[k] > 0.05).ToList();
+            // Identify the indices where braking occurs in the sector for both laps (brake value above a threshold).
+            var refBrake = range.Where(k => reference.Brake[k] > 0.05).ToList();
+            // Find the minimum gear used in the sector for both laps.
+            double myGear = range.Min(k => me.Gear[k]), refGear = range.Min(k => reference.Gear[k]);
+
             var tips = new List<string>();
             // Generate tips based on the analysis of the sector.
             if (refMin - myMin > 4) tips.Add($"Carry {refMin - myMin:F0} km/h more minimum speed");
@@ -62,8 +78,16 @@ namespace LapPace
             if (reference.Speed[j] - me.Speed[j] > 5) tips.Add("Improve exit speed");
             if (reference.Speed[i] - me.Speed[i] > 5) tips.Add("You arrive slower: check the sector before");
             if (range.Max(k => me.Brake[k]) - range.Max(k => reference.Brake[k]) > 0.1) tips.Add("Brake more gently at peak");
-            string tip = lost < 0.05 ? "Fine for now" : tips.Count > 0 ? string.Join("; ", tips) : "Compare line and pedal timing";
+            if (extra > 0.3) tips.Add($"Coasting {extra:F1}s longer");
+            if (myBrake.Count > 0 && refBrake.Count > 0)
+            {
+                double diff = (myBrake[0] - refBrake[0]) / 20.0;   // % of lap
+                if (diff < -0.3) tips.Add("Brake later");
+                if (diff > 0.3) tips.Add("Brake earlier");
+            }else if (myBrake.Count > 0) tips.Add("Reference doesn't brake here");
+            if (myGear != refGear) tips.Add($"Try gear {refGear:F0} (you used {myGear:F0})");
 
+            string tip = lost < 0.05 ? "Fine for now" : tips.Count > 0 ? string.Join("; ", tips) : "Compare line and pedal timing";
 
             return new Sector(n, $"{a}-{b}%", Math.Round(lost, 2), Math.Round(myMin), Math.Round(refMin), tip, i, j);
         }
