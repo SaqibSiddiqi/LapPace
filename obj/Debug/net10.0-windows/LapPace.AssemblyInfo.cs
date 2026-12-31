@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("LapPace")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ce609b2c637752c6112c1a62fd9f5f8c50a00322")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e694148ca3c07d687c8cec1ceba8f5e5af78179b")]
 [assembly: System.Reflection.AssemblyProductAttribute("LapPace")]
 [assembly: System.Reflection.AssemblyTitleAttribute("LapPace")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

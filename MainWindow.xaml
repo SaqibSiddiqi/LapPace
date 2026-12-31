@@ -1,12 +1,34 @@
-﻿<Window x:Class="LapPace.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:LapPace"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
-
-    </Grid>
+﻿<Window x:Class="LapPace.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:LapPace"
+ Title="Lap Pace" Width="1300" Height="850" Background="#111315">
+    <DockPanel Margin="8">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+            <Button Content="Load my lap" Click="LoadMine" Padding="10,4"/>
+            <Button Content="Load reference lap" Click="LoadRef" Padding="10,4" Margin="6,0"/>
+            <TextBlock Text="Sector splits (%)" Foreground="White" Margin="8,4"/>
+            <TextBox x:Name="Splits" Text="6,17,26,33,45,55,66,74,85" Width="200" VerticalContentAlignment="Center"/>
+            <Button Content="Apply / full lap" Click="Apply" Padding="10,4" Margin="6,0"/>
+        </WrapPanel>
+        <TextBlock x:Name="Readout" DockPanel.Dock="Top" Foreground="White" FontSize="14" Text="Blue = you, orange = reference"/>
+        <DataGrid x:Name="Table" DockPanel.Dock="Bottom" Height="220" IsReadOnly="True" SelectionChanged="Zoom"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="3*"/>
+            </Grid.ColumnDefinitions>
+            <l:Plot x:Name="Map" Kind="Map" Margin="3"/>
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="2*"/>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                </Grid.RowDefinitions>
+                <l:Plot x:Name="Speed" Kind="Speed" Margin="3"/>
+                <l:Plot x:Name="Throttle" Kind="Throttle" Grid.Row="1" Margin="3"/>
+                <l:Plot x:Name="Brake" Kind="Brake" Grid.Row="2" Margin="3"/>
+                <l:Plot x:Name="Gap" Kind="Gap" Grid.Row="3" Margin="3"/>
+            </Grid>
+        </Grid>
+    </DockPanel>
 </Window>
