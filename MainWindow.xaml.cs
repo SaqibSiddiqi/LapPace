@@ -39,13 +39,14 @@ namespace LapPace
         void Apply(object s, RoutedEventArgs e) // Applies the loaded laps to the plots and table. It calculates the sectors based on the splits defined in the UI and updates the plots accordingly.
         {
             if (me == null || reference == null) return;
+            if (me == null || reference == null) { Readout.Text = "Now load the other lap"; return; }
             var cuts = new List<double> { 0, 100 };
             foreach (var part in Splits.Text.Split(',')) // Splits the input text into parts based on commas and attempts to parse each part as a double representing a cut point in the lap.
                 if (double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 && v < 100) cuts.Add(v);
             var c = cuts.Distinct().OrderBy(v => v).ToList();
             Table.ItemsSource = Enumerable.Range(1, c.Count - 1).Select(n => Analyse(n, c[n - 1], c[n])).ToList();
             foreach (var p in Plots) { p.Me = me; p.Ref = reference; p.From = 0; p.To = Lap.N - 1; p.InvalidateVisual(); }
-            Title = $"Lap Coach: you {me.LapTime:F3}s, reference {reference.LapTime:F3}s";
+            Title = $"Lap Pace: you {me.LapTime:F3}s, reference {reference.LapTime:F3}s";
         }
         Sector Analyse(int n, double a, double b) // Analyzes a sector of the lap defined by the range [a, b] and returns a Sector object containing the analysis results.
         {
@@ -74,6 +75,7 @@ namespace LapPace
 
         void Hover(int i) // Handles the hover event over the plots. Updates the cursor position and displays information about the current point.
         {
+            if (i == Map.Cursor) return; // Avoid unnecessary updates if the cursor hasn't changed.
             foreach (var p in Plots) { p.Cursor = i; p.InvalidateVisual(); }
             Readout.Text = $"{i / 20.0:F1}%   Speed {me!.Speed[i]:F0} / {reference!.Speed[i]:F0}   " +
                 $"Throttle {me.Throttle[i]:P0} / {reference.Throttle[i]:P0}   Brake {me.Brake[i]:P0} / {reference.Brake[i]:P0}   " +
