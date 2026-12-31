@@ -8,6 +8,13 @@
             <TextBlock Text="Sector splits (%)" Foreground="White" Margin="8,4"/>
             <TextBox x:Name="Splits" Text="6,17,26,33,45,55,66,74,85" Width="200" VerticalContentAlignment="Center"/>
             <Button Content="Apply / full lap" Click="Apply" Padding="10,4" Margin="6,0"/>
+            <Button Content="Start / stop coach" Click="ToggleCoach" Padding="10,4"/>
+            <ComboBox x:Name="LevelBox" SelectedIndex="1" Width="150" Margin="6,0" SelectionChanged="ChangeLevel">
+                <ComboBoxItem Content="Track Walk"/>
+                <ComboBoxItem Content="Acclimatization"/>
+                <ComboBoxItem Content="Memory"/>
+                <ComboBoxItem Content="Assist"/>
+            </ComboBox>
         </WrapPanel>
         <TextBlock x:Name="Header" DockPanel.Dock="Top" Foreground="White" FontSize="14"/>
         <TextBlock x:Name="Readout" DockPanel.Dock="Top" Foreground="White" FontSize="14" Text="Blue = you, orange = reference"/>

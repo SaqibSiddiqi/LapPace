@@ -12,11 +12,12 @@ using System.Windows.Shapes;
 
 namespace LapPace
 {
-    public record Sector(int Number, string Range, double Lost, double MyMin, double RefMin, string Tip, int From, int To); // Represents a sector of the lap with its number, range, time lost, minimum times for both laps, tip, and indices for the data points.
+    public record Sector(int Number, string Range, double Lost, double MyMin, double RefMin, string Tip, int From, int To, string All); // Represents a sector of the lap with its number, range, time lost, minimum times for both laps, tip, and indices for the data points.
 
     public partial class MainWindow : Window
     {
         Lap? me, reference;
+        Coach? coach;
         Plot[] Plots => new[] { Map, Speed, Throttle, Brake, Gap, Gear, Steer}; // An array of all the Plot controls in the UI for easy iteration.
 
         public MainWindow() // Constructor for the MainWindow class. Initializes the UI components and sets up event handlers.
@@ -117,9 +118,9 @@ namespace LapPace
                 if (mine - theirs > 6) tips.Add("Turn in earlier");
             }
             if (PowerLock(me) - PowerLock(reference) > 0.3) tips.Add("Unwind the wheel before adding more throttle");
-            string tip = lost < 0.05 ? "Fine for now" : tips.Count > 0 ? string.Join("; ", tips) : "Compare line and pedal timing";
-
-            return new Sector(n, $"{a}-{b}%", Math.Round(lost, 2), Math.Round(myMin), Math.Round(refMin), tip, i, j);
+            string tip = lost < 0.05 ? "Fine for now" : tips.Count > 0 ? tips[0] : "Compare line and pedal timing";
+            var all = tips.Count > 0 ? string.Join("; ", tips) : tip;
+            return new Sector(n, $"{a}-{b}%", Math.Round(lost, 2), Math.Round(myMin), Math.Round(refMin), tip, i, j, all);
         }
         void Zoom(object s, SelectionChangedEventArgs e) // Handles the selection change event of the Table control. When a sector is selected, it updates the From and To properties of each Plot control to zoom into the selected sector.
         {
@@ -135,6 +136,29 @@ namespace LapPace
                 $"Throttle {me.Throttle[i]:P0} / {reference.Throttle[i]:P0}   Brake {me.Brake[i]:P0} / {reference.Brake[i]:P0}   " +
                 $"Gap {me.Time[i] - reference.Time[i]:+0.00;-0.00}s   (you / reference)";
             Readout.Text += $"   Steering {me.Steering[i]:F0}° / {reference.Steering[i]:F0}°";
+        }
+        void ToggleCoach(object s, RoutedEventArgs e)
+        {
+            if (coach != null) { coach.Dispose(); coach = null; Readout.Text = "Coach off"; }
+            else if (reference != null && Table.ItemsSource is List<Sector> list)
+            {
+                coach = new Coach(reference, list, (CoachLevel)LevelBox.SelectedIndex);
+                coach.LapDone += path => Dispatcher.BeginInvoke(() =>
+                {
+                    me = Lap.Load(path);
+                    var time = TimeSpan.FromSeconds(me.LapTime).ToString(@"mm\:ss\.fff");
+                    me.Info = $"Live: {time}";
+                    ShowHeader();
+                    Apply(this, new RoutedEventArgs());
+                    coach?.SetSectors((List<Sector>)Table.ItemsSource);
+                });
+                Readout.Text = "Coach on";
+            }
+            else Readout.Text = "Load a reference lap first";
+        }
+        void ChangeLevel(object s, SelectionChangedEventArgs e)
+        {
+            if (coach != null) coach.Level = (CoachLevel)LevelBox.SelectedIndex;
         }
     }
 }
