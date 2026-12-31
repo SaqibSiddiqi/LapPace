@@ -18,9 +18,7 @@ Compare iRacing laps from Garage 61 CSV files and get live audio coaching.
 ![Coach levels](docs/images/levels.png)
 
 ## Setup
-1. Open in Visual Studio with the .NET desktop development workload, then press F5.
-2. Load your lap and a reference for the same car and track layout.
-3. Pick a level and press **Start / stop coach**.
+Extract the EXE form the LapPace.rar
 
 Live laps reuse the reference's GPS positions, so they don't show your own racing line.
 
