@@ -15,6 +15,8 @@ namespace LapPace
         public Lap? Me, Ref;
         public int From = 0, To = Lap.N - 1, Cursor = 0;
         public event Action<int>? Hovered;
+        public List<int> Cuts = new();
+        public Plot() => ClipToBounds = true;   // stop drawing outside the box
 
         protected override void OnRender(DrawingContext dc)
         {
@@ -71,40 +73,69 @@ namespace LapPace
             "Steering" => l.Steering,
             _ => Enumerable.Range(0, Lap.N).Select(i => Me!.Time[i] - Ref!.Time[i]).ToArray()
         };
-        Lap? boundsFor; // The lap for which we have calculated the map bounds. If Me changes, we need to recalculate.
+        (Lap?, int, int) boundsFor; // The lap and range for which the map bounds were last calculated.
         double k;
         double minX;
         double maxX;
         double minY;
         double maxY;
 
-        Point MapPoint(Lap l, int i) // Converts the latitude and longitude of lap l at index i to a point on the drawing area.
+        Point MapPoint(Lap l, int i) // Convert a lat/lon point to a point on the screen, taking into account the current zoom and pan.
         {
-            if (boundsFor != Me)
+            if (boundsFor != (Me, From, To))   // recalculate when the zoom changes
             {
-                boundsFor = Me;
-                k = Math.Cos(Me!.Lat[0] * Math.PI / 180); // Calculate the scaling factor for longitude based on the latitude of the first point.
-                minX = Me.Lon.Min() * k; maxX = Me.Lon.Max() * k; 
-                minY = Me.Lat.Min(); maxY = Me.Lat.Max();
+                boundsFor = (Me, From, To);
+                k = Math.Cos(Me!.Lat[0] * Math.PI / 180);
+                var r = Enumerable.Range(From, To - From + 1);
+                minX = r.Min(n => Me.Lon[n]) * k; maxX = r.Max(n => Me.Lon[n]) * k;
+                minY = r.Min(n => Me.Lat[n]); maxY = r.Max(n => Me.Lat[n]);
             }
-            double s = Math.Min((ActualWidth - 40) / (maxX - minX), 
-                (ActualHeight - 40) / (maxY - minY)); // Scale factor to fit the map within the drawing area with some padding.
+            double s = Math.Min((ActualWidth - 60) / (maxX - minX), (ActualHeight - 60) / (maxY - minY));
             return new Point(ActualWidth / 2 + (l.Lon[i] * k - (minX + maxX) / 2) * s,
                              ActualHeight / 2 - (l.Lat[i] - (minY + maxY) / 2) * s);
         }
 
-        void DrawMap(DrawingContext dc) // Draws the map of the lap, showing the path of both laps and the cursor position.
+        void DrawMap(DrawingContext dc) // Draw the map view of the lap, showing the track layout and the positions of the two laps.
         {
-            const int step = 10;
-            for (int i = step; i < Lap.N; i += step)
+            if (To - From < Lap.N - 1)   // sector mode
             {
-                double d = (Me!.Time[i] - Ref!.Time[i]) - (Me.Time[i - step] - Ref.Time[i - step]); // Calculate the change in time difference over the last 'step' indices.
-                var colour = d > 0.01 ? Brushes.Red : d < -0.01 ? Brushes.LimeGreen : Brushes.Gray; // Determine the colour based on whether we are losing time (red), gaining time (green), or neutral (gray). 
-                bool inView = i >= From && i <= To; // Check if the current segment is within the visible range of the plot.
-                dc.DrawLine(new Pen(colour, inView ? 6 : 2), MapPoint(Me, i - step), MapPoint(Me, i)); // Draw the segment of the lap path with the determined colour and thickness based on whether it's in view or not.
+                PedalLine(dc, Me!, 6, false);
+                PedalLine(dc, Ref!, 2, true);
             }
-            dc.DrawEllipse(Brushes.Orange, null, MapPoint(Ref!, Cursor), 6, 6); //  Draw a circle at the cursor position for the reference lap in orange.
-            dc.DrawEllipse(Brushes.DeepSkyBlue, null, MapPoint(Me!, Cursor), 6, 6); // Draw a circle at the cursor position for the current lap in deep sky blue.
+            else                          // full lap: time lost or gained
+            {
+                for (int i = 10; i < Lap.N; i += 10)
+                {
+                    double d = (Me!.Time[i] - Ref!.Time[i]) - (Me.Time[i - 10] - Ref.Time[i - 10]);
+                    var colour = d > 0.01 ? Brushes.Red : d < -0.01 ? Brushes.LimeGreen : Brushes.Gray;
+                    dc.DrawLine(new Pen(colour, 4), MapPoint(Me, i - 10), MapPoint(Me, i));
+                }
+            }
+            foreach (int c in Cuts) Tick(dc, c, 2);
+            Tick(dc, 0, 5);   // start/finish
+            dc.DrawEllipse(Brushes.Orange, null, MapPoint(Ref!, Cursor), 5, 5);
+            dc.DrawEllipse(Brushes.DeepSkyBlue, null, MapPoint(Me!, Cursor), 5, 5);
+        }
+
+        void PedalLine(DrawingContext dc, Lap l, double width, bool edge) // Draw a line representing the pedal inputs (throttle and brake) for the lap l, with the specified width. If edge is true, draw a black outline around the line.
+        {
+            for (int i = From + 1; i <= To; i++)
+            {
+                var colour = l.Brake[i] > 0.05 ? Brushes.Red : l.Throttle[i] > 0.2 ? Brushes.LimeGreen : Brushes.Gray;
+                Point a = MapPoint(l, i - 1), b = MapPoint(l, i);
+                if (edge) dc.DrawLine(new Pen(Brushes.Black, width + 2), a, b);
+                dc.DrawLine(new Pen(colour, width), a, b);
+            }
+        }
+
+        void Tick(DrawingContext dc, int i, double width)   // white line across the track
+        {
+            Vector dir = MapPoint(Me!, Math.Min(i + 5, Lap.N - 1)) - MapPoint(Me!, Math.Max(i - 5, 0));
+            if (dir.Length < 0.01) return;
+            dir.Normalize();
+            var side = new Vector(-dir.Y, dir.X) * 12;
+            var p = MapPoint(Me!, i);
+            dc.DrawLine(new Pen(Brushes.White, width), p - side, p + side);
         }
 
         protected override void OnMouseMove(MouseEventArgs e) // Handle mouse movement over the plot to determine which index is being hovered over.

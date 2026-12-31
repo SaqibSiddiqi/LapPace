@@ -52,6 +52,7 @@ namespace LapPace
                 if (double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 && v < 100) cuts.Add(v);
             var c = cuts.Distinct().OrderBy(v => v).ToList();
             Table.ItemsSource = Enumerable.Range(1, c.Count - 1).Select(n => Analyse(n, c[n - 1], c[n])).ToList();
+            var cutPoints = c.Skip(1).SkipLast(1).Select(v => (int)(v * 20)).ToList();
             foreach (var p in Plots) { p.Me = me; p.Ref = reference; p.From = 0; p.To = Lap.N - 1; p.InvalidateVisual(); }
             Title = $"Lap Pace: you {me.LapTime:F3}s, reference {reference.LapTime:F3}s";
         }
