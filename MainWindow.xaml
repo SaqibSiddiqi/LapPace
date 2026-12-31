@@ -10,11 +10,12 @@
             <Button Content="Apply / full lap" Click="Apply" Padding="10,4" Margin="6,0"/>
             <Button Content="Start / stop coach" Click="ToggleCoach" Padding="10,4"/>
             <ComboBox x:Name="LevelBox" SelectedIndex="1" Width="150" Margin="6,0" SelectionChanged="ChangeLevel">
-                <ComboBoxItem Content="Track Walk"/>
-                <ComboBoxItem Content="Acclimatization"/>
-                <ComboBoxItem Content="Memory"/>
-                <ComboBoxItem Content="Assist"/>
+                <ComboBoxItem Content="Track Walk" ToolTip="Drive slowly: every tip"/>
+                <ComboBoxItem Content="Acclimatization" ToolTip="Braking warnings and 1 tip per sector"/>
+                <ComboBoxItem Content="Memory" ToolTip="Gear calls and 2 tips per lap"/>
+                <ComboBoxItem Content="Assist" ToolTip="Beeps and gear"/>
             </ComboBox>
+            <Button Content="?" Click="ShowLevels" Padding="10,4" ToolTip="What does each coach level do?"/>
         </WrapPanel>
         <TextBlock x:Name="Header" DockPanel.Dock="Top" Foreground="White" FontSize="14"/>
         <TextBlock x:Name="Readout" DockPanel.Dock="Top" Foreground="White" FontSize="14" Text="Blue = you, orange = reference"/>

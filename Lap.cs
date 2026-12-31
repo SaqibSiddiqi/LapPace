@@ -52,7 +52,9 @@ namespace LapPace
             
             var x = Col("LapDistPct"); // Lap distance percentage (0 to 1)
             int n = x.Length;
-            var lap = new Lap { LapTime = n / 60.0 }; // Assuming 60 Hz sampling rate
+            // Live laps carry real timestamps; Garage 61 files are 60 samples per second
+            var times = head.Contains("Time") ? Col("Time") : Enumerable.Range(0, n).Select(i => i / 60.0).ToArray();
+            var lap = new Lap { LapTime = head.Contains("LapTime") ? Col("LapTime")[0] : n / 60.0 }; // Assuming 60 Hz sampling rate
             for (int i = 0; i < n; i++)
             {
                 if (i < 300 && x[i] > 0.9) x[i] -= 1; // The first rows may still read 0.999 from the previous lap, so we make them slightly negative.
@@ -79,7 +81,7 @@ namespace LapPace
             Resample(gear, lap.Gear);
             for (int k = 0; k < N; k++) lap.Gear[k] = Math.Round(lap.Gear[k]);
 
-            Resample(Enumerable.Range(0, n).Select(i => i / 60.0).ToArray(), lap.Time);
+            Resample(times, lap.Time);
             Resample(Col("Speed").Select(v => v * 3.6).ToArray(), lap.Speed);
             Resample(Col("Throttle"), lap.Throttle);
             Resample(Col("Brake"), lap.Brake);

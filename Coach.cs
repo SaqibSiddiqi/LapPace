@@ -1,6 +1,4 @@
-﻿using System.IO;
-using System.Speech.Synthesis;
-using System.Text.RegularExpressions;
+using System.IO;
 using IRSDKSharper;
 namespace LapPace;
 
@@ -8,14 +6,18 @@ public enum CoachLevel { TrackWalk, Acclimatization, Memory, Assist }
 
 public class Coach : IDisposable
 {
-    const string Columns = "Speed,LapDistPct,Lat,Lon,Brake,Throttle,Gear,ABSActive,SteeringWheelAngle";
+    const double BeepLead = 0.25, CallLead = 4, TipLead = 8;   // seconds: tune to taste
+    const string Columns = "Speed,LapDistPct,Lat,Lon,Brake,Throttle,Gear,ABSActive,SteeringWheelAngle,Time,LapTime";
     readonly IRacingSdk sdk = new();
-    readonly SpeechSynthesizer voice = new();
+    readonly Voice voice = new();
     readonly Lap lap;
     readonly List<int> points = new();
     readonly List<string> rows = new();
+    readonly HashSet<string> fired = new();
+    readonly Dictionary<int, double> entered = new(), previous = new();
+    readonly double length;                 // track length in metres
     List<Sector> sectors;
-    double last = -1, lastPct = -1, myMin;
+    double pct, lastPct = -1, session, lastSession, lapStart, speed, myMin, best = double.MaxValue;
     int corner = -1, incidents = -1;
     bool recording, dirty;
 
@@ -28,6 +30,8 @@ public class Coach : IDisposable
         lap = reference;
         sectors = sectorList;
         Level = level;
+        for (int i = 1; i < Lap.N; i++)
+            length += lap.Speed[i] / 3.6 * (lap.Time[i] - lap.Time[i - 1]);
         int lastBrake = -100;
         for (int i = 0; i < Lap.N; i++)
             if (lap.Brake[i] > 0.1)
@@ -41,104 +45,159 @@ public class Coach : IDisposable
         sdk.Start();
     }
 
+    // Seconds until a point, at your current speed (negative once passed)
+    double Ahead(int index)
+    {
+        double d = index / (Lap.N - 1.0) - pct;
+        if (d > 0.5) d -= 1;
+        if (d < -0.5) d += 1;
+        return d * length / Math.Max(speed, 5);
+    }
+
+    // True once, when the point becomes "lead" seconds away
+    bool Due(string key, int index, double lead)
+    {
+        double s = Ahead(index);
+        if (s > lead + 3 || s < -3) { fired.Remove(key); return false; }
+        return s <= lead && s > lead - 1 && fired.Add(key);
+    }
+
+    bool Crossed(int index)
+    {
+        double x = index / (Lap.N - 1.0) % 1;
+        return pct < lastPct - 0.5 ? x > lastPct || x <= pct : x > lastPct && x <= pct;
+    }
+
     void Tick()
     {
-        if (!sdk.Data.GetBool("IsOnTrack")) { last = -1; corner = -1; lastPct = -1; recording = false; return; }
-        double pct = sdk.Data.GetFloat("LapDistPct");
-        int now = (int)(Math.Clamp(pct, 0, 1) * (Lap.N - 1));
-        Record(pct, now);
+        var d = sdk.Data;
+        if (!d.GetBool("IsOnTrack")) { lastPct = -1; corner = -1; recording = false; entered.Clear(); return; }
+        pct = d.GetFloat("LapDistPct");
+        session = d.GetDouble("SessionTime");
+        speed = d.GetFloat("Speed");
 
-        double t = lap.Time[now], prev = last, L = lap.LapTime;
-        last = t;
-        if (prev < 0) return;
-        if (t < prev - L / 2) prev -= L;
-        if (t <= prev || t - prev > 1) return;
-
-        bool Passed(double at)
+        if (lastPct >= 0)
         {
-            at = (at + L) % L;
-            return (at > prev && at <= t) || (at - L > prev && at - L <= t);
+            SectorFeedback();
+            Record();
+            BrakeCalls();
+            SectorTips();
         }
+        lastPct = pct;
+        lastSession = session;
 
-        SectorTips(Passed);
+        double next = points.Select(p => Ahead(p) - CallLead).Where(s => s > 0).DefaultIfEmpty(99).Min();
+        voice.Pump(next);
+    }
 
+    void BrakeCalls()
+    {
         foreach (int p in points)
         {
-            int end = Math.Min(p + 120, Lap.N - 1);
-            var zone = Enumerable.Range(p, end - p + 1);
-            if (Passed(lap.Time[p] - 4))
+            var zone = Enumerable.Range(p, Math.Min(120, Lap.N - 1 - p) + 1);
+            if (Due("call" + p, p, CallLead))
             {
                 var call = $"Gear {zone.Min(i => lap.Gear[i]):F0}";
                 if (Level <= CoachLevel.Acclimatization)
                     call = $"Braking soon, {call}, target {zone.Min(i => lap.Speed[i]):F0}";
-                if (Level != CoachLevel.TrackWalk) voice.SpeakAsyncCancelAll();
-                voice.SpeakAsync(call);
+                voice.Say(call, 1, 2);
             }
-            if (Passed(lap.Time[p] - 0.2)) Task.Run(() => Console.Beep(1000, 200));
-            if (Passed(lap.Time[p])) { corner = p; myMin = 999; }
+            if (Due("beep" + p, p, BeepLead))
+            {
+                Task.Run(() => Console.Beep(1000, 200));
+                corner = p;
+                myMin = 999;
+            }
         }
 
         if (corner < 0) return;
-        myMin = Math.Min(myMin, sdk.Data.GetFloat("Speed") * 3.6);
-        if (now > corner + 120 || now < corner - 20)
-        {
-            int end = Math.Min(corner + 120, Lap.N - 1);
-            double refMin = Enumerable.Range(corner, end - corner + 1).Min(i => lap.Speed[i]);
-            if (Level == CoachLevel.Acclimatization && refMin - myMin > 5)
-                voice.SpeakAsync($"{refMin - myMin:F0} slow at the apex");
-            corner = -1;
-        }
+        myMin = Math.Min(myMin, speed * 3.6);
+        int end = Math.Min(corner + 120, Lap.N - 1);
+        if (!Crossed(end)) return;
+        double refMin = Enumerable.Range(corner, end - corner + 1).Min(i => lap.Speed[i]);
+        if (Level == CoachLevel.Acclimatization && refMin - myMin > 5)
+            voice.Say($"{refMin - myMin:F0} slow at the apex", 2, 6);
+        corner = -1;
     }
 
-    void SectorTips(Func<double, bool> passed)
+    IEnumerable<Sector> Focus()
+    {
+        var losing = sectors.Where(s => s.Lost >= 0.05);
+        return Level == CoachLevel.Memory ? losing.OrderByDescending(s => s.Lost).Take(2) : losing;
+    }
+
+    void SectorTips()
     {
         if (Level == CoachLevel.Assist) return;
-        var losing = sectors.Where(s => s.Lost >= 0.05);
-        if (Level == CoachLevel.Memory) losing = losing.OrderByDescending(s => s.Lost).Take(2);
-
-        foreach (var s in losing)
-            if (passed(lap.Time[s.From] - 2))
-                voice.SpeakAsync(Speakable(Level == CoachLevel.TrackWalk ? s.All : s.Tip));
+        foreach (var s in Focus())
+            if (Due("tip" + s.Number, s.From, TipLead))
+                voice.Say((Level == CoachLevel.TrackWalk ? s.All : s.Tip)
+                    .Replace("km/h", "kilometres per hour"), 2, 7);
     }
 
-    static string Speakable(string text) =>
-        Regex.Replace(text.Replace("km/h", "kilometres per hour").Replace("°", " degrees"),
-                      @"(\d)s\b", "$1 seconds");
-
-    void Record(double pct, int now)
+    // Praise when a sector with a tip matches the reference or improves
+    void SectorFeedback()
     {
-        if (lastPct >= 0 && pct < lastPct - 0.5)
+        var focus = Focus().Select(s => s.Number).ToHashSet();
+        foreach (var s in sectors)
+            if (Crossed(s.To) && entered.Remove(s.Number, out double start))
+            {
+                double time = session - start, target = lap.Time[s.To] - lap.Time[s.From];
+                bool wanted = focus.Contains(s.Number) &&
+                              (Level == CoachLevel.Acclimatization || Level == CoachLevel.Memory);
+                if (wanted && time - target < 0.05)
+                    voice.Say($"Great, sector {s.Number} is on pace", 3, 5);
+                else if (wanted && previous.TryGetValue(s.Number, out double before) && before - time > 0.15)
+                    voice.Say($"Better, sector {s.Number} is improving", 3, 5);
+                previous[s.Number] = time;
+            }
+        foreach (var s in sectors)
+            if (Crossed(s.From)) entered[s.Number] = session;
+    }
+
+    void Record()
+    {
+        if (pct < lastPct - 0.5)
         {
-            if (recording && !dirty && rows.Count > 600) Save();
+            // Interpolate the exact moment the line was crossed
+            double f = (1 - lastPct) / (1 - lastPct + pct);
+            double line = lastSession + f * (session - lastSession);
+            if (recording && !dirty && rows.Count > 600) Save(line - lapStart);
             rows.Clear();
             recording = true;
             dirty = false;
+            lapStart = line;
         }
-        lastPct = pct;
         if (Level == CoachLevel.TrackWalk) dirty = true;   // don't keep slow laps
 
-        int count = sdk.Data.GetInt("PlayerCarMyIncidentCount");
+        var d = sdk.Data;
+        int count = d.GetInt("PlayerCarMyIncidentCount");
         if (incidents >= 0 && count > incidents && recording && !dirty)
         {
             dirty = true;
-            voice.SpeakAsync("Lap deleted");
+            voice.Say("Lap deleted", 0, 10);
         }
         incidents = count;
 
         if (!recording) return;
-        var d = sdk.Data;
+        int now = (int)(Math.Clamp(pct, 0, 1) * (Lap.N - 1));
         rows.Add(FormattableString.Invariant(
-            $"{d.GetFloat("Speed")},{pct},{lap.Lat[now]},{lap.Lon[now]},{d.GetFloat("Brake")},{d.GetFloat("Throttle")},{d.GetInt("Gear")},{(d.GetBool("BrakeABSactive") ? 1 : 0)},{d.GetFloat("SteeringWheelAngle")}"));
+            $"{d.GetFloat("Speed")},{pct},{lap.Lat[now]},{lap.Lon[now]},{d.GetFloat("Brake")},{d.GetFloat("Throttle")},{d.GetInt("Gear")},{(d.GetBool("BrakeABSactive") ? 1 : 0)},{d.GetFloat("SteeringWheelAngle")},{session - lapStart}"));
     }
 
-    void Save()
+    void Save(double lapTime)
     {
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                                   "LapPace", $"{DateTime.Now:yyyy-MM-dd}");
         Directory.CreateDirectory(folder);
-        var time = TimeSpan.FromSeconds(rows.Count / 60.0);
+        var time = TimeSpan.FromSeconds(lapTime);
         var path = Path.Combine(folder, $"{DateTime.Now:HH-mm-ss} - {time:m\\.ss\\.fff}.csv");
-        File.WriteAllLines(path, rows.Prepend(Columns));
+        File.WriteAllLines(path, rows.Select(r => FormattableString.Invariant($"{r},{lapTime}")).Prepend(Columns));
+        if (lapTime < best)
+        {
+            if (best < double.MaxValue) voice.Say("Nice work, best lap of this session", 0, 10);
+            best = lapTime;
+        }
         LapDone?.Invoke(path);
     }
 
