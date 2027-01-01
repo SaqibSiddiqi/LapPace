@@ -17,6 +17,7 @@ namespace LapPace
     public partial class MainWindow : Window
     {
         Lap? me, reference;
+        string track = "default";   // pace notes are stored per track
         Coach? coach;
         Plot[] Plots => new[] { Map, Speed, Throttle, Brake, Gap, Gear, Steer}; // An array of all the Plot controls in the UI for easy iteration.
 
@@ -25,12 +26,25 @@ namespace LapPace
             InitializeComponent();
             VoiceBox.ItemsSource = Voice.Installed();
             VoiceBox.SelectedIndex = 0;
-            foreach (var p in Plots) p.Hovered += Hover; // Subscribes to the Hovered event of each Plot control to handle hover interactions.
+            foreach (var p in Plots) p.Hovered += Hover;
+            foreach (var p in Plots) p.MouseRightButtonDown += (_, _) => { if (me != null && reference != null) {
+                if (Keyboard.Modifiers == ModifierKeys.Shift) ToggleSplit(Map.Cursor / 20.0);
+                else OpenNotes(Map.Cursor / 20.0);
+            } }; // Subscribes to the Hovered event of each Plot control to handle hover interactions.
             Table.AutoGeneratingColumn += (_, e) => { if (e.PropertyName is "From" or "To") e.Cancel = true; if (e.PropertyName == "All") e.Column.Header = "All tips"; };
         }
 
         void LoadMine(object s, RoutedEventArgs e) { me = Pick() ?? me; ShowHeader(); Apply(s, e); }
-        void LoadRef(object s, RoutedEventArgs e) { reference = Pick() ?? reference; ShowHeader(); Apply(s, e); }
+        void LoadRef(object s, RoutedEventArgs e) { reference = Pick() ?? reference;
+            var info = reference?.Info?.Split('|');
+            track = info?.Length == 4 ? info[2].Trim() : "default";
+            if (System.IO.File.Exists(SplitsPath)) Splits.Text = System.IO.File.ReadAllText(SplitsPath);
+            if (coach != null && reference != null)
+            {
+                coach.SetReference(reference);
+                coach.Notes = PaceNoteFile.Spoken(PaceNoteFile.Load(track));
+            }
+            ShowHeader(); Apply(s, e); }
 
         void ShowHeader()
         {
@@ -90,6 +104,8 @@ namespace LapPace
             {
                 coach = new Coach(reference, list, (CoachLevel)LevelBox.SelectedIndex);
                 coach.VoiceName = VoiceBox.SelectedItem as string;
+                coach.UseNotes = ModeBox.SelectedIndex == 1;
+                coach.Notes = PaceNoteFile.Spoken(PaceNoteFile.Load(track));
                 coach.LapDone += path => Dispatcher.BeginInvoke(() =>
                 {
                     me = Lap.Load(path);
@@ -136,6 +152,55 @@ namespace LapPace
                 Readout.Text = $"Deleted {laps.Count} live laps";
             }
             catch (Exception ex) { MessageBox.Show(ex.Message, "Could not delete"); }
+        }
+
+        string SplitsPath => System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "LapPace", "splits",
+            string.Concat(track.Split(System.IO.Path.GetInvalidFileNameChars())) + ".txt");
+
+        List<double> ReadSplits()
+        {
+            var list = new List<double>();
+            foreach (var part in Splits.Text.Split(','))
+                if (double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 && v < 100)
+                    list.Add(v);
+            return list.Distinct().OrderBy(v => v).ToList();
+        }
+
+        // Adds a split here, or removes one within 0.7% of this spot
+        void ToggleSplit(double at)
+        {
+            var list = ReadSplits();
+            if (list.RemoveAll(v => Math.Abs(v - at) < 0.7) == 0) list.Add(Math.Round(at, 1));
+            list.Sort();
+            Splits.Text = string.Join(",", list.Select(v => v.ToString(CultureInfo.InvariantCulture)));
+            ApplySplits(this, new RoutedEventArgs());
+        }
+
+        void ApplySplits(object s, RoutedEventArgs e)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(SplitsPath)!);
+                System.IO.File.WriteAllText(SplitsPath, Splits.Text);
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Could not save splits"); }
+            Apply(s, e);
+            if (Table.ItemsSource is List<Sector> list) coach?.SetSectors(list);
+        }
+
+        void ChangeMode(object s, SelectionChangedEventArgs e)
+        {
+            if (coach != null) coach.UseNotes = ModeBox.SelectedIndex == 1;
+        }
+
+        void EditNotes(object s, RoutedEventArgs e) => OpenNotes(null);
+
+        void OpenNotes(double? at)
+        {
+            var window = new NotesWindow(track, at) { Owner = this };
+            if (window.ShowDialog() == true && coach != null)
+                coach.Notes = PaceNoteFile.Spoken(PaceNoteFile.Load(track));
         }
 
         void ShowLevels(object s, RoutedEventArgs e) => MessageBox.Show(

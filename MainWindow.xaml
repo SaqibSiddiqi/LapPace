@@ -6,8 +6,8 @@
             <Button Content="Load my lap" Click="LoadMine" Padding="10,4"/>
             <Button Content="Load reference lap" Click="LoadRef" Padding="10,4" Margin="6,0"/>
             <TextBlock Text="Sector splits (%)" Foreground="White" Margin="8,4"/>
-            <TextBox x:Name="Splits" Text="6,17,26,33,45,55,66,74,85" Width="200" VerticalContentAlignment="Center"/>
-            <Button Content="Apply / full lap" Click="Apply" Padding="10,4" Margin="6,0"/>
+            <TextBox x:Name="Splits" Text="6,17,26,33,45,55,66,74,85" Width="380" VerticalContentAlignment="Center" ToolTip="Saved per track. Shift + right-click the map or a chart to add or remove a split"/>
+            <Button Content="Apply / full lap" Click="ApplySplits" Padding="10,4" Margin="6,0"/>
             <Button Content="Start / stop coach" Click="ToggleCoach" Padding="10,4"/>
             <ComboBox x:Name="LevelBox" SelectedIndex="1" Width="150" Margin="6,0" SelectionChanged="ChangeLevel">
                 <ComboBoxItem Content="Track Walk" ToolTip="Drive slowly: every tip"/>
@@ -18,6 +18,11 @@
             <Button Content="?" Click="ShowLevels" Padding="10,4" ToolTip="What does each coach level do?"/>
             <ComboBox x:Name="VoiceBox" Width="200" Margin="6,0" SelectionChanged="ChangeVoice" ToolTip="Coach voice"/>
             <CheckBox x:Name="AutoRef" Content="Faster lap becomes reference" IsChecked="True" Foreground="White" VerticalAlignment="Center" Margin="6,0"/>
+            <ComboBox x:Name="ModeBox" SelectedIndex="0" Width="110" Margin="6,0" SelectionChanged="ChangeMode" ToolTip="What the coach reads">
+                <ComboBoxItem Content="Tips"/>
+                <ComboBoxItem Content="Pace notes"/>
+            </ComboBox>
+            <Button Content="Edit pace notes" Click="EditNotes" Padding="10,4" ToolTip="Or right-click the map or a chart to add a note there"/>
             <Button Content="Delete live laps" Click="DeleteLaps" Padding="10,4" Margin="6,0"/>
         </WrapPanel>
         <TextBlock x:Name="Header" DockPanel.Dock="Top" Foreground="White" FontSize="14"/>
@@ -32,6 +37,7 @@
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="1*"/>
+                    <RowDefinition/>
                     <RowDefinition/>
                     <RowDefinition/>
                     <RowDefinition/>

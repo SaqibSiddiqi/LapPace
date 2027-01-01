@@ -25,6 +25,9 @@ public class Coach : IDisposable
     public event Action<string>? LapDone;
     public void SetSectors(List<Sector> s) => sectors = s;
 
+    public bool UseNotes { get; set; }                      // pace notes instead of tips
+    public (int Index, string Text)[] Notes { get; set; } = [];
+
     public string? VoiceName { set => voice.Name = value; }
 
     // Recalculates track length and braking points for a new reference lap
@@ -95,12 +98,13 @@ public class Coach : IDisposable
             SectorFeedback();
             Record();
             BrakeCalls();
-            SectorTips();
+            if (UseNotes) PaceCalls(); else SectorTips();
         }
         lastPct = pct;
         lastSession = session;
 
-        double next = points.Select(p => Ahead(p) - CallLead).Where(s => s > 0).DefaultIfEmpty(99).Min();
+        // Braking calls are silent in pace note mode, so nothing waits for them
+        double next = UseNotes ? 99 : points.Select(p => Ahead(p) - CallLead).Where(s => s > 0).DefaultIfEmpty(99).Min();
         voice.Pump(next);
     }
 
@@ -109,7 +113,7 @@ public class Coach : IDisposable
         foreach (int p in points)
         {
             var zone = Enumerable.Range(p, Math.Min(120, Lap.N - 1 - p) + 1);
-            if (Due("call" + p, p, CallLead))
+            if (Due("call" + p, p, CallLead) && !UseNotes)
             {
                 var call = $"Gear {zone.Min(i => lap.Gear[i]):F0}";
                 if (Level <= CoachLevel.Acclimatization)
@@ -129,9 +133,17 @@ public class Coach : IDisposable
         int end = Math.Min(corner + 120, Lap.N - 1);
         if (!Crossed(end)) return;
         double refMin = Enumerable.Range(corner, end - corner + 1).Min(i => lap.Speed[i]);
-        if (Level == CoachLevel.Acclimatization && refMin - myMin > 5)
+        if (!UseNotes && Level == CoachLevel.Acclimatization && refMin - myMin > 5)
             voice.Say($"{refMin - myMin:F0} kilometres per hour slow at the apex", 2, 6);
         corner = -1;
+    }
+
+    void PaceCalls()
+    {
+        var notes = Notes;   // the UI may swap the array while we read it
+        for (int i = 0; i < notes.Length; i++)
+            if (Due("note" + i, notes[i].Index, CallLead))
+                voice.Say(notes[i].Text, 1, 4);
     }
 
     IEnumerable<Sector> Focus()
@@ -157,7 +169,7 @@ public class Coach : IDisposable
             if (Crossed(s.To) && entered.Remove(s.Number, out double start))
             {
                 double time = session - start, target = lap.Time[s.To] - lap.Time[s.From];
-                bool wanted = focus.Contains(s.Number) &&
+                bool wanted = !UseNotes && focus.Contains(s.Number) &&
                               (Level == CoachLevel.Acclimatization || Level == CoachLevel.Memory);
                 if (wanted && time - target < 0.05)
                     voice.Say($"Great, sector {s.Number} is on pace", 3, 5);

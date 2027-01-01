@@ -16,6 +16,20 @@ Compare iRacing laps from Garage 61 CSV files and get live audio coaching.
 - **Delete live laps:** moves the coach's saved laps to the Recycle Bin.
 - **Voice:** choose any installed Windows speech voice.
 
+## Pace notes
+Switch **Tips** to **Pace notes** to hear your own calls. Right-click the map or a chart to add a note at that spot, or press **Edit pace notes**.
+
+- A name is read as typed (`Back straight`), a number as `Turn 4`, and a blank uses the note's order on the lap.
+- Each note is read about 4 seconds before its position, so place it at the braking point or corner entry.
+- In this mode you still get beeps, lap deleted and best lap messages. Tips, braking calls and praise are silent.
+- Notes are saved per track in `Documents\LapPace\notes`.
+
+## Sector splits
+- Shift + right-click the map or a chart to add a split, or to remove one close by.
+- You can also type them as percentages and press **Apply / full lap**.
+- Splits are saved per track in `Documents\LapPace\splits`.
+- Put a split on the straight just before a braking zone, so the whole corner stays in one sector.
+
 ## Screenshots
 <!-- Put images in docs/images with these names -->
 ![Full lap](docs/images/full-lap.png)
